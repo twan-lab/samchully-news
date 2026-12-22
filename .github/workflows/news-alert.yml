@@ -1,0 +1,39 @@
+name: naver-news-alert
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # 30분마다 (GitHub 사정상 몇 분 지연될 수 있음)
+  workflow_dispatch:          # Actions 탭에서 수동 실행 버튼
+
+permissions:
+  contents: write             # seen.json 저장(커밋)용
+
+concurrency: news-alert       # 동시에 두 번 돌지 않게
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check news
+        env:
+          NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
+          NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          KEYWORDS: "삼천리,삼천리그룹"     # ← 감시할 키워드 (쉼표 구분)
+          EXCLUDE: "삼천리자전거"           # ← 제외할 단어 (없으면 "")
+          STRICT_MATCH: "true"
+        run: python naver_news_alert.py
+
+      - name: Save seen list
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add seen.json
+          git diff --cached --quiet || (git commit -m "update seen" && git push)
